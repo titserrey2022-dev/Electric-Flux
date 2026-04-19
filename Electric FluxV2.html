@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Electric Flux Lab - Thesis Version</title>
+<style>
+body { margin:0; font-family: Arial; background:#020617; color:white; overflow:hidden; }
+#panel {
+  position:absolute; top:10px; left:10px;
+  background:rgba(15,23,42,0.95);
+  padding:15px; border-radius:14px; width:250px;
+}
+button, input, select { width:100%; margin:6px 0; }
+canvas { display:block; }
+</style>
+</head>
+<body>
+
+<div id="panel">
+  <h3>Electric Flux Lab</h3>
+
+  Charge (μC):
+  <input type="range" id="charge" min="-10" max="10" value="5">
+
+  Surface Size:
+  <input type="range" id="radius" min="60" max="200" value="120">
+
+  Surface Shape:
+  <select id="shape">
+    <option value="circle">Sphere</option>
+    <option value="square">Cube</option>
+  </select>
+
+  <button onclick="addCharge()">Add Charge</button>
+  <button onclick="toggleVectors()">Toggle Field</button>
+
+  <p id="flux">Flux: 0</p>
+  <p id="equation">Φ = EA cosθ</p>
+  <p id="mission"></p>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let charges = [{x: canvas.width/2, y: canvas.height/2, q:5}];
+let radius = 120;
+let showVectors = true;
+let shape = "circle";
+let dragging = null;
+
+const missions = [
+"Place charge inside the surface.",
+"Move charge outside. Observe flux remains constant.",
+"Change surface size. Flux should not change.",
+"Add multiple charges and predict total flux.",
+"Compare sphere vs cube surface results."
+];
+let missionIndex = 0;
+document.getElementById("mission").innerText = missions[0];
+
+function drawCharges(){
+  charges.forEach(c=>{
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, 10, 0, Math.PI*2);
+    ctx.fillStyle = c.q>0?"red":"blue";
+    ctx.fill();
+  });
+}
+
+function drawSurface(){
+  ctx.strokeStyle="yellow";
+  ctx.lineWidth=2;
+
+  if(shape==="circle"){
+    ctx.beginPath();
+    ctx.arc(canvas.width/2, canvas.height/2, radius, 0, Math.PI*2);
+    ctx.stroke();
+  } else {
+    ctx.strokeRect(canvas.width/2-radius, canvas.height/2-radius, radius*2, radius*2);
+  }
+}
+
+function drawFieldVectors(){
+  if(!showVectors) return;
+  for(let x=0;x<canvas.width;x+=40){
+    for(let y=0;y<canvas.height;y+=40){
+      let ex=0, ey=0;
+      charges.forEach(c=>{
+        let dx = x-c.x;
+        let dy = y-c.y;
+        let r = Math.sqrt(dx*dx+dy*dy)+1;
+        let k = c.q/(r*r);
+        ex += k*dx/r;
+        ey += k*dy/r;
+      });
+
+      let len = Math.sqrt(ex*ex+ey*ey);
+      if(len>0){ ex/=len; ey/=len; }
+
+      ctx.beginPath();
+      ctx.moveTo(x,y);
+      ctx.lineTo(x+ex*15, y+ey*15);
+      ctx.strokeStyle="white";
+      ctx.stroke();
+    }
+  }
+}
+
+function calculateFlux(){
+  let total = 0;
+  charges.forEach(c=>{
+    let dx = c.x - canvas.width/2;
+    let dy = c.y - canvas.height/2;
+    let dist = Math.sqrt(dx*dx+dy*dy);
+    if(shape==="circle"){
+      if(dist < radius) total += c.q;
+    } else {
+      if(Math.abs(dx)<radius && Math.abs(dy)<radius) total += c.q;
+    }
+  });
+
+  let flux = total * 10;
+  document.getElementById("flux").innerText = "Flux: " + flux.toFixed(2);
+}
+
+function addCharge(){
+  let val = parseFloat(document.getElementById("charge").value);
+  charges.push({x: Math.random()*canvas.width, y: Math.random()*canvas.height, q:val});
+}
+
+function toggleVectors(){ showVectors=!showVectors; }
+
+canvas.onmousedown = function(e){
+  charges.forEach(c=>{
+    let dx = e.clientX-c.x;
+    let dy = e.clientY-c.y;
+    if(Math.sqrt(dx*dx+dy*dy)<10){ dragging = c; }
+  });
+}
+canvas.onmousemove = function(e){
+  if(dragging){ dragging.x = e.clientX; dragging.y = e.clientY; }
+}
+canvas.onmouseup = function(){ dragging=null; }
+
+function animate(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  drawFieldVectors();
+  drawCharges();
+  drawSurface();
+  calculateFlux();
+  requestAnimationFrame(animate);
+}
+
+// controls
+
+document.getElementById("radius").oninput = function(){ radius = this.value; }
+document.getElementById("shape").onchange = function(){ shape = this.value; }
+
+setInterval(()=>{
+  missionIndex = (missionIndex+1)%missions.length;
+  document.getElementById("mission").innerText = missions[missionIndex];
+},7000);
+
+animate();
+</script>
+
+</body>
+</html>
